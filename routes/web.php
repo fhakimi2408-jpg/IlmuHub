@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReviewController;
@@ -10,14 +11,18 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| IlmuHub Web Routes
+| MetaHub Web Routes
 |--------------------------------------------------------------------------
 */
+
+// Locale Switcher (accessible to all — session is available without auth)
+Route::post('/locale/{locale}', [LocaleController::class, 'switch'])->name('locale.switch');
 
 // Public / Guest Routes
 Route::get('/', [AuthController::class, 'showWelcome'])->name('welcome');
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/demo-login', [AuthController::class, 'demoLogin'])->name('demo.login');
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/register', [AuthController::class, 'register']);
 Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
@@ -58,5 +63,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::get('/profile/edit', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::post('/profile/update', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile/theme', [ProfileController::class, 'updateTheme'])->name('profile.theme');
     Route::post('/profile/clear-cache', [ProfileController::class, 'clearCache'])->name('profile.clear-cache');
 });

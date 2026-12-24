@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.auth')
 
 @section('title', 'Sign Up Successful')
 
@@ -24,7 +24,7 @@
         </div>
 
         <a href="{{ route('home') }}" class="w-full block py-3 px-4 font-bold text-white rounded-xl gradient-orange-btn">
-            Continue to IlmuHub
+            Continue to MetaHub
         </a>
     </div>
 </div>

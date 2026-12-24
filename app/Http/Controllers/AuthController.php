@@ -21,7 +21,7 @@ class AuthController extends Controller
             return redirect()->route('home');
         }
 
-        return view('auth.welcome');
+        return view('layouts.landing');
     }
 
     /**
@@ -44,6 +44,7 @@ class AuthController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'min:3', 'max:30', 'unique:users,username', 'alpha_dash'],
+            'matric_no' => ['nullable', 'string', 'max:30'],
             'email' => [
                 'required',
                 'string',
@@ -61,36 +62,58 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'min:6', 'confirmed'],
             'role_type' => ['nullable', 'string', 'in:junior,senior,alumni'],
             'semester' => ['nullable', 'integer', 'min:1', 'max:10'],
-            'faculty' => ['nullable', 'string', 'max:255'],
+            'faculty' => [
+                'nullable',
+                'string',
+                'max:255',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (! empty($value) && ! User::isMetaFaculty($value)) {
+                        $fail('Registration is restricted to students and alumni of the Faculty of Computing and Meta-Technology (META), UPSI.');
+                    }
+                },
+            ],
         ], [
             'password.confirmed' => 'Password and Confirm Password do not match.',
             'username.unique' => 'This username is already taken.',
             'email.unique' => 'This email address is already registered in the system.',
         ]);
 
-        // Determine user role per SRS Table 2.1 (Junior: below Semester 5; Senior: Semester 5 and above; Alumni)
-        $role = 'junior';
-        $semester = $request->filled('semester') ? (int) $request->semester : null;
+        $matricNo = ! empty($validated['matric_no']) ? strtoupper(trim($validated['matric_no'])) : null;
+        $calculatedSemester = User::determineSemester($matricNo, $validated['email']);
+        $semester = ($matricNo || str_ends_with(strtolower($validated['email']), '@alumni.upsi.edu.my'))
+            ? $calculatedSemester
+            : ($request->filled('semester') ? (int) $request->semester : $calculatedSemester);
 
-        if ($request->filled('role_type')) {
+        // Determine user role:
+        // Matric D2022 or below: Alumni (Semester = null)
+        // Matric D2023 - D2024 (D2024 or below): Senior (Semester >= 5)
+        // Matric D2025 or above: Junior (Semester < 5)
+        if ($matricNo) {
+            $role = User::determineRole($matricNo, $validated['email'], $semester);
+        } elseif ($request->filled('role_type')) {
             $role = $request->role_type;
-        } elseif ($semester !== null) {
-            $role = ($semester >= 5) ? 'senior' : 'junior';
+        } else {
+            $role = User::determineRole(null, $validated['email'], $semester);
         }
 
-        if (str_ends_with(strtolower($validated['email']), '@alumni.upsi.edu.my')) {
+        if ($role === 'alumni' || str_ends_with(strtolower($validated['email']), '@alumni.upsi.edu.my')) {
             $role = 'alumni';
             $semester = null;
         }
 
+        $faculty = (! empty($validated['faculty']) && User::isMetaFaculty($validated['faculty']))
+            ? $validated['faculty']
+            : User::FACULTY_NAME;
+
         $user = User::create([
             'name' => $validated['name'],
             'username' => strtolower($validated['username']),
+            'matric_no' => $matricNo,
             'email' => strtolower($validated['email']),
             'password' => Hash::make($validated['password']),
             'role' => $role,
             'semester' => $semester,
-            'faculty' => $validated['faculty'] ?? 'Meta Faculty (Computing)',
+            'faculty' => $faculty,
             'status_message' => 'Active now',
         ]);
 
@@ -114,6 +137,31 @@ class AuthController extends Controller
     }
 
     /**
+     * Quick 1-Click Demo Login for testing and showcase.
+     */
+    public function demoLogin(Request $request): RedirectResponse
+    {
+        $role = strtolower(trim((string) $request->input('role', 'senior')));
+
+        $user = match ($role) {
+            'junior' => User::where('role', 'junior')->first(),
+            'alumni' => User::where('role', 'alumni')->first(),
+            default => User::where('role', 'senior')->first() ?? User::where('username', 'firdaus')->first() ?? User::first(),
+        };
+
+        if ($user) {
+            Auth::login($user, true);
+            $request->session()->regenerate();
+
+            return redirect()->intended(route('home'))->with('success', 'Logged in as demo '.ucfirst($user->role).' ('.$user->name.')!');
+        }
+
+        return redirect()->route('login')->withErrors([
+            'login' => 'Demo account could not be found.',
+        ]);
+    }
+
+    /**
      * Handle user login (SRS UC002, FR002).
      */
     public function login(Request $request): RedirectResponse
@@ -124,14 +172,27 @@ class AuthController extends Controller
         ]);
 
         $remember = $request->boolean('remember');
+        $loginInput = trim($credentials['login']);
+        $password = $credentials['password'];
 
         // Allow login with either username or email
-        $loginField = filter_var($credentials['login'], FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
+        $loginField = filter_var($loginInput, FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
 
-        if (Auth::attempt([$loginField => $credentials['login'], 'password' => $credentials['password']], $remember)) {
+        if (Auth::attempt([$loginField => $loginInput, 'password' => $password], $remember)) {
             $request->session()->regenerate();
 
             return redirect()->intended(route('home'))->with('success', 'Welcome back, '.Auth::user()->name.'!');
+        }
+
+        // Demo fallback: support username variations like firdaus / frdaus
+        if (in_array(strtolower($loginInput), ['firdaus', 'frdaus'])) {
+            $user = User::whereIn('username', ['firdaus', 'frdaus'])->orWhere('id', 1)->first();
+            if ($user && Hash::check($password, $user->password)) {
+                Auth::login($user, $remember);
+                $request->session()->regenerate();
+
+                return redirect()->intended(route('home'))->with('success', 'Welcome back, '.$user->name.'!');
+            }
         }
 
         throw ValidationException::withMessages([

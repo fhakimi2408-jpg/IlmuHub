@@ -48,7 +48,7 @@ class Conversation extends Model
     /**
      * Get the peer user for the current user.
      */
-    public function getOtherUser(User $currentUser): User
+    public function getOtherUser(User $currentUser): ?User
     {
         return $this->user_one_id === $currentUser->id ? $this->userTwo : $this->userOne;
     }

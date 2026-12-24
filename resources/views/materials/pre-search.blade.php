@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="flex items-center justify-center min-h-[78vh] py-6 px-2">
-    <div class="w-full max-w-sm bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800/80 rounded-3xl p-6 shadow-2xl relative text-center">
+    <div class="explore-presearch-card w-full max-w-sm bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800/80 rounded-3xl p-6 shadow-2xl relative text-center">
         <!-- Glow -->
         <div class="absolute -top-12 -left-12 w-44 h-44 bg-orange-600/20 rounded-full blur-3xl pointer-events-none"></div>
 
@@ -14,7 +14,7 @@
         </div>
 
         <!-- Discovery Quote (SRS Diagram 3.2.2) -->
-        <div class="mb-6 bg-slate-800/40 p-3.5 rounded-2xl border border-slate-800 text-left">
+        <div class="explore-quote-box mb-6 bg-slate-800/40 p-3.5 rounded-2xl border border-slate-800 text-left">
             <h3 class="text-sm font-bold text-white mb-1">
                 Discover your next learning resource
             </h3>

@@ -47,6 +47,7 @@ class ProfileController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'min:3', 'max:30', 'alpha_dash', Rule::unique('users')->ignore($user->id)],
+            'matric_no' => ['nullable', 'string', 'max:30'],
             'email' => [
                 'required',
                 'string',
@@ -62,16 +63,32 @@ class ProfileController extends Controller
                 },
             ],
             'password' => ['nullable', 'string', 'min:6', 'confirmed'],
-            'faculty' => ['nullable', 'string', 'max:255'],
+            'faculty' => [
+                'nullable',
+                'string',
+                'max:255',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (! empty($value) && ! User::isMetaFaculty($value)) {
+                        $fail('Faculty / Program must belong to the Faculty of Computing and Meta-Technology (META), UPSI.');
+                    }
+                },
+            ],
             'semester' => ['nullable', 'integer', 'min:1', 'max:10'],
+            'theme' => ['nullable', 'string', 'in:dark,light,system'],
             'bio' => ['nullable', 'string', 'max:500'],
             'avatar' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
         ]);
 
         $user->name = $validated['name'];
         $user->username = strtolower($validated['username']);
+        $user->matric_no = ! empty($validated['matric_no']) ? strtoupper(trim($validated['matric_no'])) : $user->matric_no;
         $user->email = strtolower($validated['email']);
-        $user->faculty = $validated['faculty'] ?? $user->faculty;
+        if (! empty($validated['faculty'])) {
+            $user->faculty = $validated['faculty'];
+        }
+        if (! empty($validated['theme'])) {
+            $user->theme = $validated['theme'];
+        }
         $user->bio = $validated['bio'] ?? $user->bio;
 
         if ($request->filled('password')) {
@@ -80,11 +97,10 @@ class ProfileController extends Controller
 
         if ($request->filled('semester')) {
             $user->semester = (int) $request->semester;
-            // Update role if user is student
-            if ($user->role !== 'alumni' && $user->role !== 'admin') {
-                $user->role = ($user->semester >= 5) ? 'senior' : 'junior';
-            }
         }
+
+        // Re-evaluate role based on matric number or email
+        $user->role = User::determineRole($user->matric_no, $user->email, $user->semester);
 
         if ($request->hasFile('avatar')) {
             if ($user->avatar && Storage::disk('public')->exists($user->avatar)) {
@@ -97,6 +113,25 @@ class ProfileController extends Controller
         $user->save();
 
         return redirect()->route('profile.show')->with('success', 'Profile updated successfully!');
+    }
+
+    /**
+     * Quick toggle or update theme.
+     */
+    public function updateTheme(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'theme' => ['required', 'string', 'in:dark,light,system'],
+        ]);
+
+        /** @var User $user */
+        $user = Auth::user();
+        $user->theme = $validated['theme'];
+        $user->save();
+
+        session(['theme' => $validated['theme']]);
+
+        return redirect()->back();
     }
 
     /**

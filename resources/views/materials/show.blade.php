@@ -44,7 +44,7 @@
                 {{ $material->title }}
             </h1>
             <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                {{ $material->description ?? 'Academic study resources and notes uploaded to IlmuHub.' }}
+                {{ $material->description ?? 'Academic study resources and notes uploaded to MetaHub.' }}
             </p>
         </div>
 
