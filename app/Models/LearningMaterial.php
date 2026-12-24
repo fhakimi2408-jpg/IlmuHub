@@ -121,20 +121,20 @@ class LearningMaterial extends Model
         if (! empty($filters['query'])) {
             $term = '%'.trim($filters['query']).'%';
             $query->where(function (Builder $q) use ($term) {
-                $q->where('title', 'like', $term)
-                    ->orWhere('course_code', 'like', $term)
-                    ->orWhere('topic', 'like', $term)
-                    ->orWhere('faculty', 'like', $term)
-                    ->orWhere('description', 'like', $term);
+                $q->whereLike('title', $term, caseSensitive: false)
+                    ->orWhereLike('course_code', $term, caseSensitive: false)
+                    ->orWhereLike('topic', $term, caseSensitive: false)
+                    ->orWhereLike('faculty', $term, caseSensitive: false)
+                    ->orWhereLike('description', $term, caseSensitive: false);
             });
         }
 
         if (! empty($filters['title'])) {
-            $query->where('title', 'like', '%'.trim($filters['title']).'%');
+            $query->whereLike('title', '%'.trim($filters['title']).'%', caseSensitive: false);
         }
 
         if (! empty($filters['course_code'])) {
-            $query->where('course_code', 'like', '%'.trim($filters['course_code']).'%');
+            $query->whereLike('course_code', '%'.trim($filters['course_code']).'%', caseSensitive: false);
         }
 
         if (! empty($filters['faculty'])) {

@@ -37,9 +37,9 @@ class ChatController extends Controller
         if ($searchMember) {
             $allUsers = User::where('id', '!=', $currentUser->id)
                 ->where(function ($q) use ($searchMember) {
-                    $q->where('name', 'like', "%{$searchMember}%")
-                        ->orWhere('username', 'like', "%{$searchMember}%")
-                        ->orWhere('email', 'like', "%{$searchMember}%");
+                    $q->whereLike('name', "%{$searchMember}%", caseSensitive: false)
+                        ->orWhereLike('username', "%{$searchMember}%", caseSensitive: false)
+                        ->orWhereLike('email', "%{$searchMember}%", caseSensitive: false);
                 })
                 ->take(10)
                 ->get();
