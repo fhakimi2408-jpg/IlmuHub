@@ -1,6 +1,7 @@
 * text=auto eol=lf
 *.bat text eol=crlf
 *.cmd text eol=crlf
+*.sh text eol=lf
 
 *.blade.php diff=html
 *.css diff=css
